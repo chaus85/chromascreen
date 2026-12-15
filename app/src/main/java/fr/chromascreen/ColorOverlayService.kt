@@ -61,9 +61,9 @@ class ColorOverlayService : Service() {
     private fun updateTint() {
         val prefs = getSharedPreferences("filter", MODE_PRIVATE)
         val hue = prefs.getFloat("hue", 35f)
-        val strength = prefs.getInt("strength", 45).coerceIn(0, 100)
-        val dim = prefs.getInt("dim", 0).coerceIn(0, 60)
-        val rgb = Color.HSVToColor(floatArrayOf(hue, 0.85f, 1f))
+        val strength = prefs.getInt("strength", 65).coerceIn(0, 100)
+        val dim = prefs.getInt("dim", 0).coerceIn(0, 85)
+        val rgb = Color.HSVToColor(floatArrayOf(hue, 1f, 1f))
         tintView?.setBackgroundColor(Color.argb((strength / 100f * 255).toInt(), Color.red(rgb), Color.green(rgb), Color.blue(rgb)))
         dimView?.setBackgroundColor(Color.argb((dim / 100f * 255).toInt(), 0, 0, 0))
     }
