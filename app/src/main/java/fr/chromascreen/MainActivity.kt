@@ -3,6 +3,7 @@ package fr.chromascreen
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -11,66 +12,99 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("filter", MODE_PRIVATE) }
     private var hue = 35f
-    private var strength = 18
+    private var strength = 45
+    private var dim = 0
     private lateinit var preview: View
     private lateinit var hueLabel: TextView
     private lateinit var strengthLabel: TextView
+    private lateinit var dimLabel: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         hue = prefs.getFloat("hue", 35f)
-        strength = prefs.getInt("strength", 18)
+        strength = prefs.getInt("strength", 45).coerceIn(0, 100)
+        dim = prefs.getInt("dim", 0).coerceIn(0, 60)
 
-        val layout = LinearLayout(this).apply {
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(28, 36, 28, 28)
+            setPadding(24, 28, 24, 28)
             setBackgroundColor(Color.rgb(248, 247, 252))
         }
         fun label(value: String, size: Float = 16f) = TextView(this).apply {
             text = value; textSize = size; setTextColor(Color.rgb(35, 35, 45))
         }
-        layout.addView(label("ChromaScreen", 28f))
-        layout.addView(label("Personnalise la teinte de tout l’écran."))
-        preview = View(this).apply { background = android.graphics.drawable.GradientDrawable().apply {
-            cornerRadius = 28f; setColor(Color.rgb(255,255,255))
-            setStroke(2, Color.LTGRAY)
-        } }
-        layout.addView(preview, LinearLayout.LayoutParams(-1, 100).apply { topMargin = 24; bottomMargin = 20 })
+        fun addSectionTitle(value: String) {
+            content.addView(label(value, 18f), LinearLayout.LayoutParams(-1, -2).apply { topMargin = 20 })
+        }
+        content.addView(label("ChromaScreen", 29f))
+        content.addView(label("Filtre de teinte personnalisable", 15f))
+        preview = View(this).apply {
+            background = GradientDrawable().apply { cornerRadius = 24f; setColor(Color.WHITE); setStroke(2, Color.LTGRAY) }
+        }
+        content.addView(preview, LinearLayout.LayoutParams(-1, 84).apply { topMargin = 20; bottomMargin = 8 })
 
+        addSectionTitle("Température de couleur")
         hueLabel = label("Teinte : ${hue.toInt()}°")
-        layout.addView(hueLabel)
+        content.addView(hueLabel)
         val hueBar = SeekBar(this).apply { max = 359; progress = hue.toInt() }
-        layout.addView(hueBar)
+        content.addView(hueBar)
         hueBar.setOnSeekBarChangeListener(listener { value ->
             hue = value.toFloat(); hueLabel.text = "Teinte : ${value}°"; saveAndRefresh()
         })
 
+        val presets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        listOf("Jaune" to 48f, "Ambre" to 32f, "Orange" to 20f, "Rouge" to 5f).forEach { (name, value) ->
+            presets.addView(Button(this).apply {
+                text = name; textSize = 11f
+                setOnClickListener { hue = value; hueBar.progress = value.toInt(); hueLabel.text = "Teinte : ${value.toInt()}°"; saveAndRefresh() }
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        content.addView(presets)
+
+        addSectionTitle("Intensité du filtre")
         strengthLabel = label("Intensité : $strength %")
-        layout.addView(strengthLabel)
-        val strengthBar = SeekBar(this).apply { max = 35; progress = strength }
-        layout.addView(strengthBar)
+        content.addView(strengthLabel)
+        val strengthBar = SeekBar(this).apply { max = 100; progress = strength }
+        content.addView(strengthBar)
         strengthBar.setOnSeekBarChangeListener(listener { value ->
             strength = value; strengthLabel.text = "Intensité : $value %"; saveAndRefresh()
         })
+        content.addView(label("Léger  •  Moyen  •  Fort  •  Très fort", 12f))
+
+        addSectionTitle("Atténuation supplémentaire")
+        dimLabel = label("Assombrissement : $dim %")
+        content.addView(dimLabel)
+        val dimBar = SeekBar(this).apply { max = 60; progress = dim }
+        content.addView(dimBar)
+        dimBar.setOnSeekBarChangeListener(listener { value ->
+            dim = value; dimLabel.text = "Assombrissement : $value %"; saveAndRefresh()
+        })
 
         val apply = Button(this).apply { text = "Activer le filtre" }
-        layout.addView(apply, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 24 })
+        content.addView(apply, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 24 })
         apply.setOnClickListener { enableFilter() }
-
         val stop = Button(this).apply { text = "Désactiver le filtre" }
-        layout.addView(stop, LinearLayout.LayoutParams(-1, -2))
+        content.addView(stop)
         stop.setOnClickListener { stopService(Intent(this, ColorOverlayService::class.java)) }
 
-        layout.addView(label("Le filtre est une surcouche visuelle. Certaines fenêtres sécurisées, vidéos protégées ou éléments système peuvent ne pas être teintés.", 13f),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 22 })
-        setContentView(layout)
+        addSectionTitle("Pour réduire davantage la lumière bleue")
+        content.addView(label("Active aussi le réglage natif Confort des yeux de ColorOS dans Paramètres > Écran et luminosité. Il agit au niveau du système et complète ChromaScreen.", 14f))
+        val settings = Button(this).apply { text = "Ouvrir les réglages d’affichage" }
+        content.addView(settings, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
+        settings.setOnClickListener { startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
+
+        content.addView(label("Limite : ChromaScreen utilise une surcouche, pas une transformation système. Les fenêtres sécurisées et certains contenus vidéo peuvent ne pas être filtrés. Les réglages de contraste et de saturation globaux ne sont pas accessibles à une application sans privilèges système.", 12f),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 20 })
+        val scroll = ScrollView(this).apply { addView(content) }
+        setContentView(scroll)
         updatePreview()
     }
 
@@ -81,29 +115,25 @@ class MainActivity : Activity() {
     }
 
     private fun saveAndRefresh() {
-        prefs.edit().putFloat("hue", hue).putInt("strength", strength).apply()
+        prefs.edit().putFloat("hue", hue).putInt("strength", strength).putInt("dim", dim).apply()
         updatePreview()
         if (Settings.canDrawOverlays(this)) {
-            startService(Intent(this, ColorOverlayService::class.java).setAction(ColorOverlayService.ACTION_UPDATE))
+            val intent = Intent(this, ColorOverlayService::class.java).setAction(ColorOverlayService.ACTION_UPDATE)
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
         }
     }
 
     private fun updatePreview() {
         val c = Color.HSVToColor(floatArrayOf(hue, 0.85f, 1f))
-        preview.background = android.graphics.drawable.GradientDrawable().apply {
-            cornerRadius = 28f; setColor(c); setStroke(2, Color.DKGRAY)
-        }
+        preview.background = GradientDrawable().apply { cornerRadius = 24f; setColor(c); setStroke(2, Color.DKGRAY) }
     }
 
     private fun enableFilter() {
         if (!Settings.canDrawOverlays(this)) {
-            val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
-            startActivity(intent)
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             return
         }
         val intent = Intent(this, ColorOverlayService::class.java)
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
     }
-
-    override fun onResume() { super.onResume() }
 }
