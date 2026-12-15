@@ -19,7 +19,7 @@ import android.widget.TextView
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("filter", MODE_PRIVATE) }
     private var hue = 35f
-    private var strength = 45
+    private var strength = 65
     private var dim = 0
     private lateinit var preview: View
     private lateinit var hueLabel: TextView
@@ -29,8 +29,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         hue = prefs.getFloat("hue", 35f)
-        strength = prefs.getInt("strength", 45).coerceIn(0, 100)
-        dim = prefs.getInt("dim", 0).coerceIn(0, 60)
+        strength = prefs.getInt("strength", 65).coerceIn(0, 100)
+        dim = prefs.getInt("dim", 0).coerceIn(0, 85)
 
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -77,12 +77,12 @@ class MainActivity : Activity() {
         strengthBar.setOnSeekBarChangeListener(listener { value ->
             strength = value; strengthLabel.text = "Intensité : $value %"; saveAndRefresh()
         })
-        content.addView(label("Léger  •  Moyen  •  Fort  •  Très fort", 12f))
+        content.addView(label("Léger  •  Moyen  •  Fort  •  Maximum", 12f))
 
         addSectionTitle("Atténuation supplémentaire")
         dimLabel = label("Assombrissement : $dim %")
         content.addView(dimLabel)
-        val dimBar = SeekBar(this).apply { max = 60; progress = dim }
+        val dimBar = SeekBar(this).apply { max = 85; progress = dim }
         content.addView(dimBar)
         dimBar.setOnSeekBarChangeListener(listener { value ->
             dim = value; dimLabel.text = "Assombrissement : $value %"; saveAndRefresh()
@@ -101,7 +101,7 @@ class MainActivity : Activity() {
         content.addView(settings, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
         settings.setOnClickListener { startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
 
-        content.addView(label("Limite : ChromaScreen utilise une surcouche, pas une transformation système. Les fenêtres sécurisées et certains contenus vidéo peuvent ne pas être filtrés. Les réglages de contraste et de saturation globaux ne sont pas accessibles à une application sans privilèges système.", 12f),
+        content.addView(label("Limite Android : certaines barres système (notamment la barre d’état et la navigation), fenêtres sécurisées et certains contenus vidéo sont dessinés au-dessus ou en dehors des surcouches d’applications. Sans privilèges système/root, aucune application classique ne peut garantir une teinte sur chaque pixel. Le curseur agit au maximum permis par la surcouche.", 12f),
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = 20 })
         val scroll = ScrollView(this).apply { addView(content) }
         setContentView(scroll)
@@ -124,7 +124,7 @@ class MainActivity : Activity() {
     }
 
     private fun updatePreview() {
-        val c = Color.HSVToColor(floatArrayOf(hue, 0.85f, 1f))
+        val c = Color.HSVToColor(floatArrayOf(hue, 1f, 1f))
         preview.background = GradientDrawable().apply { cornerRadius = 24f; setColor(c); setStroke(2, Color.DKGRAY) }
     }
 
